@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MOV → MP4</title>
+  <style>
+    :root {
+      --bg: #0f1218;
+      --panel: #1a1f2a;
+      --border: #2d3548;
+      --text: #e8eaef;
+      --muted: #8b93a7;
+      --accent: #5b8cff;
+      --accent-dim: #3d5fb8;
+      --danger: #e85d5d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 50% -20%, #1e2640 0%, var(--bg) 55%);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .wrap {
+      width: min(520px, 100%);
+    }
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin: 0 0 6px;
+      letter-spacing: -0.02em;
+    }
+    p.lead {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+    .drop {
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+      background: var(--panel);
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    }
+    .drop:hover, .drop:focus-visible {
+      border-color: var(--accent-dim);
+      background: #1f2533;
+    }
+    .drop.drag {
+      border-color: var(--accent);
+      background: #222a3d;
+      transform: scale(1.01);
+    }
+    .drop strong {
+      display: block;
+      font-size: 1rem;
+      margin-bottom: 6px;
+    }
+    .drop span {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    input[type="file"] { display: none; }
+    .status {
+      margin-top: 16px;
+      min-height: 1.5em;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .status.err { color: var(--danger); }
+    .status.ok { color: #6dca8c; }
+    .bar {
+      margin-top: 10px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--border);
+      overflow: hidden;
+      display: none;
+    }
+    .bar.on { display: block; }
+    .bar > i {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+      transition: width 0.1s linear;
+    }
+    footer {
+      margin-top: 22px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>MOV → MP4</h1>
+    <p class="lead">Перетащите .mov сюда или нажмите для выбора. Контейнер меняется без перекодирования (нужен FFmpeg на сервере).</p>
+
+    <label class="drop" id="zone" tabindex="0">
+      <input type="file" id="file" accept=".mov,video/quicktime" />
+      <strong>Выбрать или перетащить файл</strong>
+      <span>Только .mov · до ~12 ГБ</span>
+    </label>
+
+    <div class="bar" id="bar"><i id="fill"></i></div>
+    <div class="status" id="status"></div>
+
+    <footer>
+      Локальный сервер: <code>npm run web</code> · если скачивание не началось, проверьте блокировку всплывающих окон в браузере.
+    </footer>
+  </div>
+
+  <script>
+    const zone = document.getElementById("zone");
+    const input = document.getElementById("file");
+    const status = document.getElementById("status");
+    const bar = document.getElementById("bar");
+    const fill = document.getElementById("fill");
+
+    function setStatus(text, cls) {
+      status.textContent = text;
+      status.className = "status" + (cls ? " " + cls : "");
+    }
+
+    function human(n) {
+      if (n >= 1e9) return (n / 1e9).toFixed(1) + " ГБ";
+      if (n >= 1e6) return (n / 1e6).toFixed(1) + " МБ";
+      if (n >= 1e3) return (n / 1e3).toFixed(0) + " КБ";
+      return n + " Б";
+    }
+
+    zone.addEventListener("click", () => input.click());
+
+    zone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        input.click();
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((ev) => {
+      zone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.classList.add("drag");
+      });
+    });
+    ["dragleave", "drop"].forEach((ev) => {
+      zone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.classList.remove("drag");
+      });
+    });
+
+    zone.addEventListener("drop", (e) => {
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) sendFile(f);
+    });
+
+    input.addEventListener("change", () => {
+      const f = input.files && input.files[0];
+      if (f) sendFile(f);
+      input.value = "";
+    });
+
+    function sendFile(file) {
+      const name = file.name || "";
+      if (!name.toLowerCase().endsWith(".mov")) {
+        setStatus("Нужен файл с расширением .mov", "err");
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("file", file, name);
+
+      setStatus("Загрузка… " + human(file.size), "");
+      bar.classList.add("on");
+      fill.style.width = "0%";
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/convert");
+      xhr.responseType = "blob";
+
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const p = Math.round((ev.loaded / ev.total) * 100);
+          fill.style.width = p + "%";
+        }
+      };
+
+      xhr.onload = () => {
+        bar.classList.remove("on");
+        fill.style.width = "0%";
+
+        if (xhr.status === 200) {
+          const blob = xhr.response;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = name.replace(/\.mov$/i, ".mp4");
+          a.click();
+          URL.revokeObjectURL(url);
+          setStatus("Готово — файл сохранён как " + a.download, "ok");
+          return;
+        }
+
+        xhr.response.text().then((t) => {
+          try {
+            const j = JSON.parse(t);
+            setStatus(j.error || "Ошибка сервера", "err");
+          } catch {
+            setStatus("Ошибка " + xhr.status, "err");
+          }
+        }).catch(() => setStatus("Ошибка " + xhr.status, "err"));
+      };
+
+      xhr.onerror = () => {
+        bar.classList.remove("on");
+        setStatus("Сеть: не удалось связаться с сервером", "err");
+      };
+
+      xhr.send(fd);
+    }
+  </script>
+</body>
+</html>
