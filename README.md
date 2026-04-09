@@ -2,6 +2,17 @@
 
 Локальный конвертер: контейнер MOV → MP4 без перекодирования (`ffmpeg -c copy`). Есть CLI и веб-интерфейс с drag-and-drop.
 
+## Быстрый старт
+
+```bash
+git clone https://github.com/nanautee/-MOV-MP4.git
+cd ./-MOV-MP4
+npm install
+npm run web
+```
+
+Если оболочка ругается на имя папки с ведущим дефисом, используйте `cd -- -MOV-MP4` или `cd "./-MOV-MP4"`.
+
 ## FFmpeg
 
 Без **FFmpeg** проект не работает. Скачать сборки для своей ОС:
@@ -22,8 +33,9 @@ ffmpeg -version
 
 ## Запуск
 
+После `npm install`:
+
 ```bash
-npm install
 npm run web
 ```
 
