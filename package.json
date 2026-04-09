@@ -1,0 +1,16 @@
+{
+  "name": "mov-to-mp4",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "convert": "node --import tsx src/cli.ts",
+    "start": "node --import tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
