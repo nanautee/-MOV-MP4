@@ -14,6 +14,11 @@
       --accent: #5b8cff;
       --accent-dim: #3d5fb8;
       --danger: #e85d5d;
+      --space-xs: 0.75rem;
+      --space-sm: 1.25rem;
+      --space-md: 2rem;
+      --space-lg: 2.75rem;
+      --space-xl: 3.5rem;
     }
     * { box-sizing: border-box; }
     body {
@@ -25,35 +30,67 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      padding: clamp(28px, 5vw, 56px);
     }
     .wrap {
-      width: min(520px, 100%);
+      position: relative;
+      width: min(600px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-lg);
+    }
+    .intro {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
     }
     h1 {
-      font-size: 1.35rem;
+      font-size: clamp(1.4rem, 4vw, 1.65rem);
       font-weight: 600;
-      margin: 0 0 6px;
+      margin: 0;
       letter-spacing: -0.02em;
+      line-height: 1.25;
     }
     p.lead {
-      margin: 0 0 20px;
+      margin: 0;
       color: var(--muted);
-      font-size: 0.95rem;
-      line-height: 1.45;
+      font-size: 1rem;
+      line-height: 1.6;
+      max-width: 52ch;
+    }
+    /* Скрытый input вне блока drop — без налезания на текст */
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
     .drop {
       border: 2px dashed var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       background: var(--panel);
-      padding: 36px 20px;
+      padding: clamp(2.25rem, 5vw, 3rem) clamp(1.5rem, 4vw, 2rem);
       text-align: center;
       cursor: pointer;
       transition: border-color 0.2s, background 0.2s, transform 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 9.5rem;
     }
-    .drop:hover, .drop:focus-visible {
+    .drop:hover,
+    .drop:focus-visible {
+      outline: none;
       border-color: var(--accent-dim);
       background: #1f2533;
+      box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.2);
     }
     .drop.drag {
       border-color: var(--accent);
@@ -62,26 +99,34 @@
     }
     .drop strong {
       display: block;
-      font-size: 1rem;
-      margin-bottom: 6px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      line-height: 1.35;
     }
-    .drop span {
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-    input[type="file"] { display: none; }
-    .status {
-      margin-top: 16px;
-      min-height: 1.5em;
+    .drop .hint {
+      display: block;
       font-size: 0.9rem;
       color: var(--muted);
+      line-height: 1.45;
+    }
+    .after-drop {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      margin-top: calc(var(--space-xs) * -0.5);
+    }
+    .status {
+      min-height: 1.6em;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: var(--muted);
+      padding: 0 4px;
     }
     .status.err { color: var(--danger); }
     .status.ok { color: #6dca8c; }
     .bar {
-      margin-top: 10px;
-      height: 4px;
-      border-radius: 2px;
+      height: 5px;
+      border-radius: 3px;
       background: var(--border);
       overflow: hidden;
       display: none;
@@ -95,29 +140,42 @@
       transition: width 0.1s linear;
     }
     footer {
-      margin-top: 22px;
-      font-size: 0.8rem;
+      margin-top: var(--space-xs);
+      padding-top: var(--space-md);
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
       color: var(--muted);
-      line-height: 1.4;
+      line-height: 1.55;
+    }
+    footer code {
+      font-size: 0.9em;
+      padding: 0.15em 0.45em;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
     }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>MOV → MP4</h1>
-    <p class="lead">Перетащите .mov сюда или нажмите для выбора. Контейнер меняется без перекодирования (нужен FFmpeg на сервере).</p>
+    <div class="intro">
+      <h1>MOV → MP4</h1>
+      <p class="lead">Перетащите .mov сюда или нажмите для выбора. Контейнер меняется без перекодирования (нужен FFmpeg на сервере).</p>
+    </div>
 
-    <label class="drop" id="zone" tabindex="0">
-      <input type="file" id="file" accept=".mov,video/quicktime" />
+    <input type="file" id="file" class="visually-hidden" accept=".mov,video/quicktime" />
+
+    <div class="drop" id="zone" role="button" tabindex="0" aria-label="Выбрать или перетащить MOV-файл">
       <strong>Выбрать или перетащить файл</strong>
-      <span>Только .mov · до ~12 ГБ</span>
-    </label>
+      <span class="hint">Только .mov · до ~12 ГБ</span>
+    </div>
 
-    <div class="bar" id="bar"><i id="fill"></i></div>
-    <div class="status" id="status"></div>
+    <div class="after-drop">
+      <div class="bar" id="bar"><i id="fill"></i></div>
+      <div class="status" id="status"></div>
+    </div>
 
     <footer>
-      Локальный сервер: <code>npm run web</code> · если скачивание не началось, проверьте блокировку всплывающих окон в браузере.
+      Локальный сервер: <code>npm run web</code>. Если скачивание не началось, проверьте блокировку всплывающих окон в браузере.
     </footer>
   </div>
 

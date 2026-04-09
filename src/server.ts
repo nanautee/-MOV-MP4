@@ -85,6 +85,21 @@ app.use(
 );
 
 const port = Number(process.env.PORT) || 3847;
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Откройте в браузере: http://localhost:${port}`);
+});
+
+server.on("error", (err: NodeJS.ErrnoException) => {
+  if (err.code === "EADDRINUSE") {
+    console.error(
+      `Порт ${port} уже занят (часто это предыдущий запуск npm run web).\n` +
+        `Варианты:\n` +
+        `  • Другой порт:  $env:PORT='3848'; npm run web\n` +
+        `  • Найти и завершить процесс (PowerShell от администратора при необходимости):\n` +
+        `      Get-NetTCPConnection -LocalPort ${port} | Select-Object OwningProcess\n` +
+        `      Stop-Process -Id <PID> -Force`
+    );
+    process.exit(1);
+  }
+  throw err;
 });
